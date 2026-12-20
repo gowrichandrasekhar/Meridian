@@ -471,6 +471,51 @@ nav,.learningBar{flex-wrap:wrap}
 #geoNote a{color:#93f8e2}
 #featureSelect{max-width:100%;text-overflow:ellipsis}
 @media(max-width:780px){.countryMapLinks button{min-height:44px}}
+
+/* Compact controls leave more room for the globe on phones. */
+nav button svg,.phoneJump{display:none}
+#feedbackLink{margin-left:auto;font-size:.9rem;padding:8px 13px}
+.feedbackForm{display:grid;gap:10px;overflow-wrap:anywhere}
+.feedbackForm p{margin:0;color:var(--muted);font-size:.92rem}
+.feedbackForm select,.feedbackForm textarea{min-width:0;width:100%;font-size:1rem}
+#panel .feedbackForm textarea{margin:0}
+.feedbackForm small:empty{display:none}
+.feedbackForm .choiceRow>*{flex:1}
+.feedbackForm strong{color:var(--mint)}
+@media(max-width:780px){
+  html{scroll-padding-bottom:calc(82px + env(safe-area-inset-bottom))}
+  header{padding:7px 0}
+  #uiLang{padding:6px;flex-basis:7em}
+  #theme{padding:6px;width:44px}
+  header nav button{font-size:clamp(.74rem,3.35vw,.9rem);padding:4px 1px;line-height:1.2}
+  header nav svg{display:block;width:21px;height:21px;margin:0 auto 4px}
+  #appTools.wrap{margin-block:5px;gap:5px}
+  #appTools #getApp{min-height:44px}
+  #networkNote:empty{display:none}
+  #filters{margin:6px 0 12px;gap:6px;position:relative}
+  #filters .search{position:static;flex:1 1 calc(100% - 104px);min-width:0}
+  #filters input{width:100%;padding-inline:10px}
+  #filters #list{left:0;top:51px;max-height:min(42dvh,330px);overscroll-behavior:contain}
+  #filters #ask,#filters #voice{flex:0 0 46px;padding:0;font-size:0;height:46px}
+  #ask::before{content:'→';font-size:1.5rem}
+  #voice::before{content:'';display:block;width:24px;height:24px;margin:auto;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='9' y='2' width='6' height='12' rx='3'/%3E%3Cpath d='M5 11a7 7 0 0 0 14 0M12 18v4M9 22h6'/%3E%3C/svg%3E") center/contain no-repeat}
+  #voice.listening::before{mask:none;background:var(--gold);width:16px;height:16px;border-radius:3px}
+  #filters #region,#filters #random{flex:1 0 46%;padding:8px 6px}
+  #space .caption{margin:4px 0 7px}
+  #space select{font-size:16px;text-overflow:ellipsis}
+  #space #countrySelect{width:100%}
+  #space #layerOptions select{max-width:100%}
+  body:not(.play) .phoneJump{display:block;min-height:44px;width:100%;margin:8px 0 0}
+  #space .phoneJump{background:#142e54;color:#87ffdf;border-color:#41658c}
+  #card{scroll-margin-top:10px}
+  #card .phoneJump{margin:6px 0;color:var(--mint)}
+  #dialog{max-height:90dvh;overscroll-behavior:contain}
+  #dialog #close{position:sticky;top:0;z-index:2}
+  #panel>h2{margin:4px 0 16px;padding-right:48px}
+  #dialog:has(.feedbackForm){width:min(96%,480px)}
+}
+.feedbackForm small{text-transform:none;letter-spacing:normal;font-size:.9rem}
+
 </style>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
@@ -487,6 +532,7 @@ nav,.learningBar{flex-wrap:wrap}
 <select id="uiLang" aria-label="Interface language"></select><button id="people"></button><b id="xp"></b><button id="theme" aria-label="Switch theme">☼</button>
 </div></header><div class="wrap" id="appTools">
   <button id="getApp">↓ Install Meridian</button>
+  <button id="feedbackLink">Feedback</button>
   <small id="networkNote" role="status"></small>
 </div>
 <dialog id="installGuide" aria-labelledby="installTitle">
@@ -537,6 +583,7 @@ nav,.learningBar{flex-wrap:wrap}
 </defs></svg>
 <div id="hint">Drag to spin · Tap a country to explore</div>
 <div id="geoNote" hidden></div>
+<button id="toGuide" class="phoneJump"></button>
 </section>
 <article id="card"></article>
 </div>
@@ -2310,6 +2357,10 @@ function renderCountry(p,note='',initial=true){
     '<div class="info"><div><small>'+tr('placesLabel')+'</small><span id="profileSpots"></span></div><div><small>'+tr('siteLabel')+'</small><span id="profileSite"></span></div></div>'+
     '<details open><summary>'+tr('historyLabel')+'</summary><p></p></details>'
   addGeography(p)
+  $('toGuide').textContent=p.name+' ↓'
+  $('toGuide').onclick=()=>card.scrollIntoView({block:'start'})
+  const back=button(card,'↑ '+tr('globe'),()=>$('space').scrollIntoView({block:'start'}),'phoneJump')
+  card.querySelector('.countryMapLinks').before(back)
   historyNotes(p)
   if(state.simple){
     const detail=card.querySelector('details')
@@ -2356,7 +2407,7 @@ $('random').onclick=()=>{
   if(a.length)choose(shuffle(a.filter(p=>p!==current))[0]||a[0])
   else suggest()
 }
-$('explore').onclick=()=>explore(current)
+$('explore').onclick=()=>{explore(current);window.scrollTo(0,0)}
 $('download').href=URL.createObjectURL(new Blob([JSON.stringify(places)],{type:'application/json'}))
 </script>
 <script>// English navigation commands are resolved locally, including speech transcripts.
@@ -2445,10 +2496,15 @@ $('ask').onclick=askMeridian
 // Only listen after an explicit click. Ignore late results after navigation.
 const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition
 let listener=null
+function resetVoiceButton(){
+  $('voice').classList.remove('listening')
+  $('voice').setAttribute('aria-label',tr('speak'))
+  $('voice').textContent='🎙 '+tr('speak')
+}
 function stopVoice(){
   const active=listener
   listener=null
-  $('voice').textContent='🎙 '+tr('speak')
+  resetVoiceButton()
   if(active)active.abort()
 }
 $('voice').onclick=()=>{
@@ -2464,28 +2520,29 @@ $('voice').onclick=()=>{
     rec.onresult=e=>{
       if(listener!==rec)return
       listener=null
-      $('voice').textContent='🎙 '+tr('speak')
+      resetVoiceButton()
       $('search').value=e.results[0][0].transcript
       askMeridian()
     }
     rec.onerror=e=>{
       if(listener!==rec)return
       listener=null
-      $('voice').textContent='🎙 '+tr('speak')
+      resetVoiceButton()
       reply(e.error==='not-allowed'?'Microphone permission was denied. Type your question instead.':'Voice input failed. Check your connection, try again or type a question.')
     }
     rec.onend=()=>{
       if(listener!==rec)return
       listener=null
-      $('voice').textContent='🎙 '+tr('speak')
+      resetVoiceButton()
       reply('I didn’t hear a question. Try again or type a country.')
     }
     rec.start()
+    $('voice').classList.add('listening');$('voice').setAttribute('aria-label','Stop')
     $('voice').textContent='■ Stop'
     reply('Listening… Say “USA” or “Tell me about India”.')
   }catch{
     listener=null
-    $('voice').textContent='🎙 '+tr('speak')
+    resetVoiceButton()
     reply('Voice input could not start. Type your question instead.')
   }
 }
@@ -5795,7 +5852,7 @@ function setLayer(name,folder='hearts',selection=null,preferred=null){
   select.onchange=()=>centerFeature(items.find(d=>d.name===select.value))
   area.append(select)
   if(name==='My places')button(area,'Open',()=>goPlace(featureFocus.place))
-  else button(area,'Next →',()=>centerFeature(items[(items.indexOf(featureFocus)+1)%items.length]))
+  else button(area,tr('next')+' →',()=>centerFeature(items[(items.indexOf(featureFocus)+1)%items.length]))
   marker.attr('visibility','hidden')
 
   layerItems=items
@@ -5981,6 +6038,18 @@ const offlineProfiles={
 <script>// Order of translations follows the language picker. Keep game IDs in English.
 const uiLanguages={en:'English',te:'తెలుగు',hi:'हिन्दी',ta:'தமிழ்',kn:'ಕನ್ನಡ',ml:'മലയാളം',bn:'বাংলা',mr:'मराठी',es:'Español',fr:'Français',de:'Deutsch'}
 const labels={
+shortSearch:'Search the atlas|అట్లాస్‌లో వెతకండి|एटलस खोजें|தேடுங்கள்|ಹುಡುಕಿ|തിരയുക|খুঁজুন|शोधा|Buscar en el atlas|Chercher dans l’atlas|Atlas durchsuchen',
+general:'General feedback|సాధారణ అభిప్రాయం|सामान्य सुझाव|பொதுக் கருத்து|ಸಾಮಾನ್ಯ ಅಭಿಪ್ರಾಯ|പൊതു അഭിപ്രായം|সাধারণ মতামত|सामान्य अभिप्राय|Comentario general|Avis général|Allgemeines Feedback',
+bug:'Report a problem|సమస్యను తెలియజేయండి|समस्या बताएं|சிக்கலைத் தெரிவி|ಸಮಸ್ಯೆ ತಿಳಿಸಿ|പ്രശ്നം അറിയിക്കുക|সমস্যা জানান|समस्या कळवा|Informar de un problema|Signaler un problème|Problem melden',
+correction:'Geography correction|భౌగోళిక సవరణ|भूगोल सुधार|புவியியல் திருத்தம்|ಭೂಗೋಳ ತಿದ್ದುಪಡಿ|ഭൂമിശാസ്ത്ര തിരുത്തൽ|ভূগোল সংশোধন|भूगोल दुरुस्ती|Corrección geográfica|Correction géographique|Geografische Korrektur',
+idea:'Suggest a feature|కొత్త సదుపాయం సూచించండి|नई सुविधा सुझाएँ|வசதியைப் பரிந்துரை|ವೈಶಿಷ್ಟ್ಯ ಸೂಚಿಸಿ|സവിശേഷത നിർദ്ദേശിക്കുക|সুবিধা প্রস্তাব করুন|सुविधा सुचवा|Sugerir una función|Proposer une fonction|Funktion vorschlagen',
+rating:'Rating (optional)|రేటింగ్ (ఐచ్ఛికం)|रेटिंग (वैकल्पिक)|மதிப்பீடு (விருப்பம்)|ರೇಟಿಂಗ್ (ಐಚ್ಛಿಕ)|റേറ്റിങ് (ഐച്ഛികം)|রেটিং (ঐচ্ছিক)|रेटिंग (ऐच्छिक)|Valoración opcional|Note facultative|Bewertung (optional)',
+feedbackHint:'What worked well? What could we improve?|మీకు ఏం నచ్చింది? ఏం మెరుగుపరచాలి?|क्या अच्छा लगा? क्या सुधारें?|எது பிடித்தது? எதை மேம்படுத்தலாம்?|ಏನು ಇಷ್ಟವಾಯಿತು? ಏನು ಸುಧಾರಿಸಬೇಕು?|എന്താണ് ഇഷ്ടമായത്? എന്ത് മെച്ചപ്പെടുത്താം?|কী ভালো লেগেছে? কী উন্নতি করা যায়?|काय आवडले? काय सुधारावे?|¿Qué te gustó? ¿Qué podemos mejorar?|Que peut-on améliorer ?|Was gefällt dir? Was können wir verbessern?',
+copyMessage:'Copy message|సందేశం కాపీ చేయండి|संदेश कॉपी करें|செய்தியை நகலெடு|ಸಂದೇಶ ನಕಲಿಸಿ|സന്ദേശം പകർത്തുക|বার্তা কপি করুন|संदेश कॉपी करा|Copiar mensaje|Copier le message|Text kopieren',
+saveFile:'Save file|ఫైల్ దాచండి|फ़ाइल सहेजें|கோப்பைச் சேமி|ಫೈಲ್ ಉಳಿಸಿ|ഫയൽ സൂക്ഷിക്കുക|ফাইল সংরক্ষণ|फाइल जतन करा|Guardar archivo|Enregistrer|Datei speichern',
+feedback:'Feedback|అభిప్రాయం|सुझाव|கருத்து|ಅಭಿಪ್ರಾಯ|അഭിപ്രായം|মতামত|अभिप्राय|Comentarios|Votre avis|Feedback',
+openEmail:'Open email draft|ఈమెయిల్ తెరవండి|ईमेल खोलें|மின்னஞ்சலைத் திற|ಇಮೇಲ್ ತೆರೆಯಿರಿ|ഇമെയിൽ തുറക്കുക|ইমেল খুলুন|ईमेल उघडा|Abrir borrador|Ouvrir le brouillon|E-Mail öffnen',
+mailNotice:'Review and send in your email app. The creator will see your email address. Leave out personal details. Children should ask an adult to send feedback.|మీ ఈమెయిల్ యాప్‌లో చూసి పంపండి. మీ ఈమెయిల్ చిరునామా సృష్టికర్తకు కనిపిస్తుంది. వ్యక్తిగత వివరాలు రాయవద్దు. పిల్లలు పెద్దల ద్వారా పంపాలి.|ईमेल ऐप में जाँचकर भेजें। निर्माता को आपका ईमेल पता दिखेगा। निजी जानकारी न दें। बच्चे किसी बड़े से भेजने को कहें।|மின்னஞ்சலில் சரிபார்த்து அனுப்பவும். உங்கள் முகவரி படைப்பாளருக்குத் தெரியும். தனிப்பட்ட தகவல் வேண்டாம். குழந்தைகள் பெரியவரிடம் அனுப்பச் சொல்லவும்.|ಇಮೇಲ್‌ನಲ್ಲಿ ಪರಿಶೀಲಿಸಿ ಕಳುಹಿಸಿ. ರಚನೆಕಾರರಿಗೆ ನಿಮ್ಮ ಇಮೇಲ್ ವಿಳಾಸ ಕಾಣುತ್ತದೆ. ಖಾಸಗಿ ಮಾಹಿತಿ ಬೇಡ. ಮಕ್ಕಳು ಹಿರಿಯರ ಮೂಲಕ ಕಳುಹಿಸಿ.|ഇമെയിലിൽ പരിശോധിച്ച് അയയ്ക്കുക. സ്രഷ്ടാവിന് നിങ്ങളുടെ ഇമെയിൽ വിലാസം കാണാം. സ്വകാര്യ വിവരങ്ങൾ ഒഴിവാക്കുക. കുട്ടികൾ മുതിർന്നവരോട് അയയ്ക്കാൻ പറയുക.|ইমেলে দেখে পাঠান। নির্মাতা আপনার ইমেল ঠিকানা দেখতে পাবেন। ব্যক্তিগত তথ্য দেবেন না। শিশুরা বড়দের দিয়ে পাঠাও।|ईमेल तपासून पाठवा. निर्मात्याला तुमचा ईमेल पत्ता दिसेल. वैयक्तिक माहिती देऊ नका. मुलांनी मोठ्यांकडून पाठवावे.|Revisa y envía el correo. El creador verá tu dirección. Evita datos personales. Los niños deben pedir a un adulto que lo envíe.|Vérifie et envoie le message dans ta messagerie. Le créateur verra ton adresse. Évite les données personnelles. Les enfants doivent demander à un adulte de l’envoyer.|Prüfe und sende die Nachricht in deiner Mail-App. Der Entwickler sieht deine E-Mail-Adresse. Lass persönliche Angaben weg. Kinder sollten Erwachsene um den Versand bitten.',
 spin:'Drag to spin · Tap a country to explore|తిప్పడానికి లాగండి · దేశాన్ని నొక్కండి|घुमाने के लिए खींचें · देश पर टैप करें|சுழற்ற இழுக்கவும் · நாட்டைத் தொடவும்|ತಿರುಗಿಸಲು ಎಳೆಯಿರಿ · ದೇಶವನ್ನು ಒತ್ತಿ|തിരിക്കാൻ വലിക്കുക · രാജ്യം തൊടുക|ঘোরাতে টানুন · দেশে চাপুন|फिरवण्यासाठी ओढा · देशावर टॅप करा|Arrastra para girar · Toca un país|Fais tourner le globe et touche un pays|Zum Drehen ziehen · Land antippen',
 spinQuiz:'Drag to rotate the globe|భూగోళాన్ని తిప్పడానికి లాగండి|ग्लोब घुमाने के लिए खींचें|பூமியைச் சுழற்ற இழுக்கவும்|ಭೂಗೋಳ ತಿರುಗಿಸಲು ಎಳೆಯಿರಿ|ഭൂഗോളം തിരിക്കാൻ വലിക്കുക|গ্লোব ঘোরাতে টানুন|गोल फिरवण्यासाठी ओढा|Arrastra para girar el globo|Fais glisser pour tourner le globe|Ziehen, um den Globus zu drehen',
 readLocal:'Translate on device|పరికరంలో అనువదించండి|डिवाइस पर अनुवाद करें|சாதனத்தில் மொழிபெயர்|ಸಾಧನದಲ್ಲಿ ಅನುವಾದಿಸಿ|ഉപകരണത്തിൽ പരിഭാഷപ്പെടുത്തുക|ডিভাইসে অনুবাদ করুন|डिव्हाइसवर भाषांतर करा|Traducir en el dispositivo|Traduire sur l’appareil|Auf dem Gerät übersetzen',
@@ -6147,13 +6216,27 @@ function tr(k,arg=''){
 function gameName(game){
   return tr(['landmark','capital','flag','site','globe','outline','history','sprint'][games.indexOf(game)])
 }
+const compactSearch=matchMedia('(max-width:780px)')
+function updateSearchHint(){$('search').placeholder=tr(compactSearch.matches?'shortSearch':'searchHint')}
+compactSearch.addEventListener?.('change',updateSearchHint)
 function applyLanguage(){
   localizeCountries()
+  if($('feedbackLink'))$('feedbackLink').textContent=tr('feedback')
   document.documentElement.lang=state.ui
   $('home').setAttribute('aria-label','Meridian · '+tr('home'))
   for(const id of ['play','learn','travel','profile','explore','tours','compare','missions','quiz','passport','lists','random','ask'])$(id).textContent=tr(id)
   $('voice').textContent='🎙 '+tr('speak')
-  $('search').placeholder=tr('searchHint')
+  $('voice').setAttribute('aria-label',tr('speak'))
+  $('ask').setAttribute('aria-label',tr('ask'))
+  const symbols={
+    explore:'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M3 12h18M12 3Q4 12 12 21Q20 12 12 3Z',
+    play:'M6 4v16l14-8Z',
+    learn:'M3 5Q7 3 12 6Q17 3 21 5V19Q17 17 12 20Q7 17 3 19ZM12 6V20',
+    travel:'M3 10L21 3L14 21L11 13Z M11 13L21 3',
+    profile:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 6 0 0 1 16 0'
+  }
+  for(const [key,path] of Object.entries(symbols))$(key).insertAdjacentHTML('afterbegin','<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"><path d="'+path+'"/></svg>')
+  updateSearchHint()
   $('center').textContent='◎ '+tr('recenter')
   $('region').firstElementChild.textContent=tr('allRegions')
   for(const option of $('layer').children){
@@ -7034,6 +7117,7 @@ $('travel').onclick=()=>destinationMenu('travel',[
 ])
 $('profile').onclick=()=>{
   destinationMenu('profile',[
+    [tr('feedback'),feedbackPanel],
     [tr('people'),explorerMenu],[tr('passport'),()=>$('passport').onclick()],
     [tr('getCert'),()=>certificates()],[tr('report'),learningReport],
     [tr('lists'),()=>showLists()],['Backup & restore',backupMenu],['Accessibility',readingSettings],['About & feedback',about]
@@ -7465,34 +7549,80 @@ function readingSettings(){
 function shortLesson(p){
   return [p.name+' · '+p.region,tr('capital')+' · '+(p.capital||'—'),tr('site')+' · '+profiles[p.code].site]
 }
-const release={version:'2026.12.2',data:'2026.12',review:'18 December 2026',contact:''}
+const release={version:'2026.12.3',data:'2026.12',review:'18 December 2026',contact:'sekhar.barla@gmail.com'}
 function about(){
   openPanel('About Meridian')
   noteIn(panel,'App '+release.version+' · Atlas '+release.data,'h3')
   noteIn(panel,'Selected content reviewed '+release.review+'. Sources include Natural Earth, Wikimedia Commons, flag-icons, mledoze countries and the World Factbook archive. See the atlas footer and individual photo credits.')
   noteIn(panel,'Profiles, exam drafts and recent searches stay in this browser. Anyone using this browser can switch profiles. Exports include these records. Voice services can process speech online. Google and optional remote translation need internet access.')
   noteIn(panel,'Map positions are approximate. Borders and historical dates may be disputed. Voice support varies by browser. This atlas is for learning.')
-  noteIn(panel,'Feedback','h3')
-  const feedback=noteIn(panel,'','textarea')
-  feedback.rows=4
-  feedback.placeholder='What happened? What did you expect? Avoid personal information.'
-  feedback.setAttribute('aria-label','Feedback for the creator')
-  const status=noteIn(panel,'')
-  status.setAttribute('role','status')
-  button(panel,'Save feedback file',()=>{
-    if(!feedback.value.trim()){status.textContent='Write your feedback first.';return}
-    const a=document.createElement('a')
-    a.href='data:text/plain;charset=utf-8,'+encodeURIComponent('Meridian '+release.version+'\n'+feedback.value)
-    a.download='Meridian-feedback.txt'
-    a.click()
-    status.textContent='Share the downloaded file with the creator. Nothing was sent.'
-  })
-  if(release.contact){
-    const contact=noteIn(panel,release.contact,'a')
-    contact.href='mailto:'+release.contact
-  }else noteIn(panel,'Give the file to the person who shared Meridian with you.')
+  button(panel,tr('feedback'),feedbackPanel,'primary')
   button(panel,'Run offline checks',runChecks)
 }
+function feedbackPanel(){
+  openPanel(tr('feedback'))
+  const box=noteIn(panel,'','div')
+  box.className='feedbackForm'
+  const recipient=noteIn(box,release.contact,'strong')
+  recipient.dir='ltr'
+  noteIn(box,tr('mailNotice'),'p')
+  const category=noteIn(box,'','select')
+  category.setAttribute('aria-label',tr('topic'))
+  for(const id of ['general','bug','correction','idea']){
+    category.add(new Option(tr(id),id))
+  }
+  const rating=noteIn(box,'','select')
+  rating.setAttribute('aria-label',tr('rating'))
+  rating.add(new Option(tr('rating'),''))
+  for(let i=5;i>=1;i--)rating.add(new Option('★'.repeat(i)+'  ·  '+i+' / 5',String(i)))
+  const message=noteIn(box,'','textarea')
+  message.rows=4
+  message.maxLength=1200
+  message.placeholder=tr('feedbackHint')
+  message.setAttribute('aria-label',tr('feedback'))
+  const status=noteIn(box,'','small')
+  status.setAttribute('role','status')
+  function draft(){
+    const text=message.value.trim()
+    if(!text){status.textContent='Please write a message first.';message.focus();return}
+    const subject='Meridian feedback · '+category.options[category.selectedIndex].text
+    const body=['Meridian '+release.version,rating.value?'Rating: '+rating.value+'/5':''].filter(Boolean).join(' · ')+'\n\n'+text
+    return {subject,body,copy:subject+'\n'+body}
+  }
+  button(box,tr('openEmail')+' ↗',()=>{
+    const data=draft()
+    if(!data)return
+    const url='mailto:'+release.contact+'?subject='+encodeURIComponent(data.subject)+'&body='+encodeURIComponent(data.body)
+    if(url.length>1900){status.textContent='Long message. Copy or save it below and email it to '+release.contact;return}
+    status.textContent='Send from your email app. If it did not open, copy or save your message below.'
+    window.location.href=url
+  },'primary')
+  const row=noteIn(box,'','div')
+  row.className='choiceRow'
+  button(row,tr('copyMessage'),async()=>{
+    const data=draft()
+    if(!data)return
+    try{
+      await navigator.clipboard.writeText(data.copy)
+      status.textContent='Copied. Paste into an email to '+release.contact
+    }catch{
+      message.focus()
+      message.select()
+      status.textContent='Copy the selected text and email it to '+release.contact
+    }
+  })
+  button(row,tr('saveFile'),()=>{
+    const data=draft()
+    if(!data)return
+    const a=document.createElement('a')
+    a.href='data:text/plain;charset=utf-8,'+encodeURIComponent(data.copy)
+    a.download='Meridian-feedback.txt'
+    a.click()
+    status.textContent='Email the downloaded file to '+release.contact+'. Nothing was sent.'
+  })
+  box.oninput=()=>{status.textContent=''}
+}
+if($('feedbackLink'))$('feedbackLink').onclick=feedbackPanel
 $('aboutApp').onclick=about
 
 function runChecks(){
